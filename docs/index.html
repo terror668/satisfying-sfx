@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>satisfying-sfx — Zero-Dependency Web Audio Synthesizer</title>
+    <meta
+      name="description"
+      content="Interactive demo of satisfying-sfx: zero-dependency Web Audio API synthesized sound effects (pop, squish, click, peel, drip, bubble)."
+    />
+    <style>
+      :root {
+        --bg: #faf9f6;
+        --surface: #ffffff;
+        --ink: #1c1917;
+        --muted: #6b6661;
+        --border: #e7e5e0;
+        --accent: #e11d48;
+        --accent-soft: #fff1f2;
+        --ok: #15803d;
+        --ok-soft: #f0fdf4;
+        --shadow: 0 2px 8px rgba(28, 25, 23, 0.06);
+        --radius: 16px;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #141312;
+          --surface: #1e1c1a;
+          --ink: #f5f4f0;
+          --muted: #a6a09a;
+          --border: #2e2b28;
+          --accent: #fb7185;
+          --accent-soft: #2e151a;
+          --ok: #4ade80;
+          --ok-soft: #102617;
+          --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 28px 18px 48px;
+      }
+
+      header {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+
+      .title-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 1.75rem;
+        letter-spacing: -0.02em;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        padding: 6px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--muted);
+      }
+
+      .badge.unlocked {
+        border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+        background: var(--ok-soft);
+        color: var(--ok);
+      }
+
+      .subtitle {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.5;
+        font-size: 0.96rem;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 24px;
+      }
+
+      @media (min-width: 560px) {
+        .grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+
+      .sound-btn {
+        appearance: none;
+        border: 1.5px solid var(--border);
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: var(--radius);
+        padding: 18px 14px;
+        min-height: 100px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 6px;
+        text-align: left;
+        cursor: pointer;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        box-shadow: var(--shadow);
+        transition:
+          transform 90ms ease,
+          border-color 120ms ease,
+          background-color 120ms ease;
+      }
+
+      .sound-btn:hover {
+        border-color: var(--accent);
+      }
+
+      .sound-btn:active,
+      .sound-btn.playing {
+        transform: scale(0.96);
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .sound-name {
+        font-size: 1.15rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .sound-desc {
+        font-size: 0.82rem;
+        color: var(--muted);
+        line-height: 1.3;
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px;
+        box-shadow: var(--shadow);
+        display: grid;
+        gap: 14px;
+      }
+
+      .control {
+        display: grid;
+        grid-template-columns: 96px 1fr 48px;
+        align-items: center;
+        gap: 12px;
+        font-size: 0.9rem;
+      }
+
+      .control label {
+        font-weight: 600;
+      }
+
+      .control output {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .seed-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+        font-size: 0.88rem;
+      }
+
+      .seed-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .seed-input {
+        width: 112px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.88rem;
+      }
+
+      .secondary-btn {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 8px 13px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .secondary-btn:hover {
+        border-color: var(--accent);
+      }
+
+      .last-info {
+        margin-top: 14px;
+        font-size: 0.82rem;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        min-height: 1.3em;
+      }
+
+      footer {
+        margin-top: 32px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+
+      footer a {
+        color: var(--ink);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="title-row">
+          <h1>satisfying-sfx</h1>
+          <span id="audio-status" class="badge" role="status">Tap any sound to unlock audio</span>
+        </div>
+        <p class="subtitle">
+          Zero-dependency Web Audio synthesizer for tactile UI &amp; game sounds. No audio files
+          loaded — every trigger is synthesized in real time with subtle random variation.
+        </p>
+      </header>
+
+      <section class="grid" aria-label="Sound effects">
+        <button class="sound-btn" type="button" data-sound="pop">
+          <span class="sound-name">Pop</span>
+          <span class="sound-desc">Cavity snap + low-mid body</span>
+        </button>
+        <button class="sound-btn" type="button" data-sound="squish">
+          <span class="sound-name">Squish</span>
+          <span class="sound-desc">Wet dual-formant squeeze</span>
+        </button>
+        <button class="sound-btn" type="button" data-sound="click">
+          <span class="sound-name">Click</span>
+          <span class="sound-desc">Crisp mechanical switch</span>
+        </button>
+        <button class="sound-btn" type="button" data-sound="peel">
+          <span class="sound-name">Peel</span>
+          <span class="sound-desc">Adhesive sticker rip</span>
+        </button>
+        <button class="sound-btn" type="button" data-sound="drip">
+          <span class="sound-name">Drip</span>
+          <span class="sound-desc">Water droplet plink</span>
+        </button>
+        <button class="sound-btn" type="button" data-sound="bubble">
+          <span class="sound-name">Bubble</span>
+          <span class="sound-desc">Elastic glossy pop</span>
+        </button>
+      </section>
+
+      <section class="panel" aria-label="Synthesizer controls">
+        <div class="control">
+          <label for="volume">Volume</label>
+          <input id="volume" type="range" min="0" max="1" step="0.01" value="0.85" />
+          <output id="volume-out" for="volume">0.85</output>
+        </div>
+        <div class="control">
+          <label for="pitch">Pitch</label>
+          <input id="pitch" type="range" min="0.5" max="2.0" step="0.05" value="1.0" />
+          <output id="pitch-out" for="pitch">1.00×</output>
+        </div>
+        <div class="control">
+          <label for="intensity">Intensity</label>
+          <input id="intensity" type="range" min="0" max="1" step="0.01" value="0.65" />
+          <output id="intensity-out" for="intensity">0.65</output>
+        </div>
+        <div class="control">
+          <label for="variation">Variation</label>
+          <input id="variation" type="range" min="0" max="1" step="0.01" value="0.55" />
+          <output id="variation-out" for="variation">0.55</output>
+        </div>
+
+        <div class="seed-row">
+          <div class="seed-controls">
+            <label for="seed-input">Fixed seed (optional):</label>
+            <input
+              id="seed-input"
+              class="seed-input"
+              type="number"
+              inputmode="numeric"
+              placeholder="random"
+            />
+          </div>
+          <button id="play-all" class="secondary-btn" type="button">Play all in sequence</button>
+        </div>
+      </section>
+
+      <div id="last-info" class="last-info" aria-live="polite">
+        Ready. Tap any button or press keys 1–6.
+      </div>
+
+      <footer>
+        <span>
+          Built by the makers of
+          <a href="https://pimplegame.com/" rel="noopener">Pimple Game</a>.
+        </span>
+        <span>
+          <a href="https://github.com/terror668/satisfying-sfx" rel="noopener">GitHub (MIT)</a>
+        </span>
+      </footer>
+    </main>
+
+    <script type="module">
+      import { createSatisfyingSfx, SOUND_NAMES } from './lib/index.js';
+
+      const sfx = createSatisfyingSfx({ volume: 0.85 });
+      const statusEl = document.getElementById('audio-status');
+      const lastInfoEl = document.getElementById('last-info');
+
+      const volumeEl = document.getElementById('volume');
+      const pitchEl = document.getElementById('pitch');
+      const intensityEl = document.getElementById('intensity');
+      const variationEl = document.getElementById('variation');
+      const seedEl = document.getElementById('seed-input');
+
+      const volumeOut = document.getElementById('volume-out');
+      const pitchOut = document.getElementById('pitch-out');
+      const intensityOut = document.getElementById('intensity-out');
+      const variationOut = document.getElementById('variation-out');
+
+      function updateStatus(unlocked) {
+        if (unlocked) {
+          statusEl.textContent = 'Audio unlocked';
+          statusEl.classList.add('unlocked');
+        }
+      }
+
+      // iPhone / iOS Safari first-touch unlock
+      sfx.attachUnlockListeners();
+
+      function readParams() {
+        const seedRaw = seedEl.value.trim();
+        const parsedSeed = seedRaw === '' ? undefined : Number(seedRaw);
+        return {
+          volume: Number(volumeEl.value),
+          pitch: Number(pitchEl.value),
+          intensity: Number(intensityEl.value),
+          variation: Number(variationEl.value),
+          seed: Number.isFinite(parsedSeed) ? parsedSeed : undefined,
+        };
+      }
+
+      async function triggerSound(sound, buttonEl) {
+        const unlocked = await sfx.unlock();
+        updateStatus(unlocked);
+
+        const opts = readParams();
+        const res = sfx.play(sound, opts);
+
+        if (buttonEl) {
+          buttonEl.classList.add('playing');
+          window.setTimeout(() => buttonEl.classList.remove('playing'), Math.max(110, res.duration * 1000));
+        }
+
+        lastInfoEl.textContent = `Played "${res.sound}" · duration ${(res.duration * 1000).toFixed(0)} ms · seed ${res.seed}`;
+      }
+
+      const buttons = Array.from(document.querySelectorAll('.sound-btn'));
+      buttons.forEach((btn) => {
+        const sound = btn.dataset.sound;
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          void triggerSound(sound, btn);
+        });
+        btn.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            void triggerSound(sound, btn);
+          }
+        });
+      });
+
+      document.getElementById('play-all').addEventListener('click', async () => {
+        const unlocked = await sfx.unlock();
+        updateStatus(unlocked);
+        let delay = 0;
+        SOUND_NAMES.forEach((sound, idx) => {
+          window.setTimeout(() => {
+            void triggerSound(sound, buttons[idx]);
+          }, delay);
+          delay += 260;
+        });
+      });
+
+      volumeEl.addEventListener('input', () => {
+        const v = Number(volumeEl.value);
+        volumeOut.textContent = v.toFixed(2);
+        sfx.setVolume(v);
+      });
+      pitchEl.addEventListener('input', () => {
+        pitchOut.textContent = `${Number(pitchEl.value).toFixed(2)}×`;
+      });
+      intensityEl.addEventListener('input', () => {
+        intensityOut.textContent = Number(intensityEl.value).toFixed(2);
+      });
+      variationEl.addEventListener('input', () => {
+        variationOut.textContent = Number(variationEl.value).toFixed(2);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement === seedEl) return;
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < SOUND_NAMES.length) {
+          void triggerSound(SOUND_NAMES[idx], buttons[idx]);
+        }
+      });
+    </script>
+  </body>
+</html>
